@@ -89,6 +89,8 @@ button,a.btn{cursor:pointer;border:none;border-radius:10px;padding:9px 5px;font-
 <div id="hom" class="sec on">
   <div id="brsBox" class="brs">⏳ جاري تحديث بورصة العقارات...</div>
   <div id="expAlert" class="crd" style="display:none;border:2px solid #f59e0b;background:rgba(245,158,11,.1)"></div>
+  <button onclick="go('myp');rMy()" class="btn" style="width:100%;margin-bottom:8px;background:var(--cd);color:#d4af37;border:1.5px solid #d4af37">📋 منشوراتي ومشاهداتي</button>
+  
   <div class="g2">
     <select id="fGov" class="sel" style="font-weight:bold;border:2px solid var(--gd)">
       <option value="الكل">🌍 كل المحافظات</option>
@@ -162,7 +164,27 @@ button,a.btn{cursor:pointer;border:none;border-radius:10px;padding:9px 5px;font-
     <input id="svP" type="number" class="inp" placeholder="سعر العقار بالدولار ($)" value="24000">
     <div id="svRes" style="background:rgba(22,163,74,.12);border:1px solid #16a34a;padding:10px;border-radius:9px;font-size:12px;text-align:center"></div>
   </div>
+</div><div id="myp" class="sec">
+  <div class="crd" style="border:1.5px solid #d4af37;display:flex;justify-content:space-between;align-items:center">
+    <b style="color:#d4af37">📋 منشوراتي ومشاهداتي</b>
+    <button onclick="go('hom')" style="background:#dc2626;color:#fff;border:0;padding:4px 10px;border-radius:6px;cursor:pointer">رجوع</button>
+  </div>
+  <div id="myLst"></div>
 </div>
+
+<div id="edBox" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.85);z-index:9999;align-items:center;justify-content:center;padding:15px">
+  <div class="crd" style="width:100%;max-width:400px;border:1.5px solid #d4af37">
+    <b style="color:#d4af37;display:block;margin-bottom:8px">✏️ تعديل بيانات عقارك</b>
+    <input type="hidden" id="edId">
+    <input id="edP" type="number" class="inp" placeholder="السعر الجديد">
+    <textarea id="edS" class="txt" maxlength="1000" placeholder="المواصفات..."></textarea>
+    <div class="g2">
+      <button onclick="svEd()" class="btn" style="background:#d4af37;color:#0a192f">💾 حفظ</button>
+      <button onclick="edBox.style.display='none'" class="btn" style="background:#334155;color:#fff">إلغاء</button>
+    </div>
+  </div>
+</div>
+  
 
 <div class="bnav">
   <button class="on" data-t="hom">🏠<br>الرئيسية</button>
@@ -247,7 +269,8 @@ async function syncCloud(){
     const ub=document.getElementById("urgBar");
     if(cfg.urg){ub.textContent="📢 "+cfg.urg;ub.style.display="block"}else ub.style.display="none";
     props=rp?Object.entries(rp).map(([k,v])=>({...v,fbk:k})).reverse():[];
-    reqs=rr?Object.values(rr).reverse():[];
+    reqs=rr?Object.entries(rr).map(([k,v])=>({...v,fbk:k})).reverse():[];
+    
     updUserUI();updBourse();ren();chkRadar();
     if(document.getElementById("req").classList.contains("on"))rReq();
   }catch(e){msg("⚠️ وضع عدم الاتصال بالسحابة")}
@@ -330,7 +353,11 @@ function card(p){
       if(FB.startsWith("http")&&p.fbk)await fetch(FB+"/props/"+p.fbk+".json",{method:"DELETE"}).catch(()=>{});
       props=props.filter(x=>x.id!==p.id);localStorage.setItem("bt_p",JSON.stringify(props));ren();msg("🗑️ تم حذف الإعلان");
     };
-    d.appendChild(bd);
+    d.appendChild(bd);const be=document.createElement("button");be.className="btn";be.style.cssText="background:#0a192f;color:#d4af37;border:1px solid #d4af37;margin-top:6px;width:100%";
+be.textContent="✏️ تعديل السعر / الوصف";
+be.onclick=()=>{edId.value=p.id;edP.value=p.p;edS.value=p.s;edBox.style.display="flex";};
+d.appendChild(be);
+    
   }
   return d;
 }
@@ -435,16 +462,45 @@ document.getElementById("bPub").onclick=async()=>{
   go("hom");updBourse();ren();
 };
 
-document.getElementById("bReq").onclick=async()=>{
-  const c=document.getElementById("rC").value,t=document.getElementById("rT").value.trim(),mx=document.getElementById("rMax").value,p=document.getElementById("rP").value.trim();
-  if(!t||!p)return msg("⚠️ اكتب مواصفات الطلب ورقم الهاتف");
-  const nr={c,t,mx,p,at:Date.now()};
-  if(FB.startsWith("http"))await fetch(FB+"/reqs.json",{method:"POST",body:JSON.stringify(nr)}).catch(()=>{});
-  reqs.unshift(nr);myR.push(nr);localStorage.setItem("bt_r",JSON.stringify(reqs));localStorage.setItem("bt_mr",JSON.stringify(myR));
-  document.getElementById("rT").value="";document.getElementById("rMax").value="";rReq();chkRadar(nr);msg("📡 تم نشر الطلب وفحص الرادار الفوري");
-};
-function rReq(){document.getElementById("rlst").innerHTML=reqs.map(r=>`<div class="crd"><span class="bdg">📍 ${esc(r.c||"")}</span> <b>${esc(r.t)}</b>${r.mx?` <small>(الميزانية: ${esc(r.mx)})</small>`:""}<br><small>📞 <a href="https://wa.me${fixPh(r.p)}" target="_blank">${esc(r.p)}</a></small></div>`).join("")}
 
+  document.getElementById("bReq").onclick=async()=>{
+  const c=rC.value,t=rT.value.trim().slice(0,300),mx=rMax.value.trim().slice(0,30),p=fixPh(rP.value);
+  if(!t||p.length<9)return msg("⚠️ اكتب الطلب ورقم هاتف صحيح");
+  const nr={id:""+Date.now(),c,t,mx,p,o:dev,at:Date.now()};
+  if(FB.startsWith("http")){const res=await fetch(FB+"/reqs.json",{method:"POST",body:JSON.stringify(nr)}).then(r=>r.json());if(res?.name)nr.fbk=res.name;}
+  reqs.unshift(nr);if(typeof myR!=="undefined"){myR.push(nr);localStorage.setItem("bt_mr",JSON.stringify(myR));}
+  localStorage.setItem("bt_r",JSON.stringify(reqs));["rT","rMax","rP"].forEach(i=>document.getElementById(i).value="");
+  msg("✅ تم نشر طلبك");rReq();chkRadar(nr);
+};
+function rReq(){
+  const now=Date.now();reqs=reqs.filter(r=>{if(r.at&&now-r.at>=432e7){if(FB.startsWith("http")&&r.fbk)fetch(`${FB}/reqs/${r.fbk}.json`,{method:"DELETE"});return false;}return true;});
+  rlst.innerHTML=reqs.length?reqs.map(r=>{
+
+        const wa=`https://wa.me/${fixPh(r.p)}?text=${encodeURIComponent(`مرحباً، شاهدت طلبك في بيتك بإيدك (${r.t} - ${r.c}) ولدي عرض لك.`)}`;
+    const rf=`https://wa.me/${encodeURIComponent(`زبون جاد في بيتك بإيدك يطلب:\n📍 ${r.c}\n🏠 ${r.t}\nإذا تريد بيع عقارك أو محلك أو أرضك تواصل معه (وأجرتي محفوظة 🤝):\n${location.origin}`)}`;
+    
+    return `<div class="crd"><div><span class="bdg">📍 ${esc(r.c)}</span> <b>${esc(r.t)}</b> ${r.mx?`<span class="bdg">💰 ${esc(r.mx)}</span>`:""}</div>
+    <div style="margin:7px 0;background:rgba(212,175,55,.12);border-right:3px solid #d4af37;padding:5px 8px;border-radius:6px;font-size:11px;color:#b45309">💡 <b>اجمع الاثنين وخذ أجرتك:</b> دلّ جارك أو شخصاً تعرفه يريد بيع عقار أو محل أو أرض!</div>
+    <div class="g2"><a href="${rf}" target="_blank" rel="noopener" class="btn" style="background:#d4af37;color:#0a192f;text-align:center">🤝 دلّ جارك</a><a href="${wa}" target="_blank" rel="noopener" class="btn wa" style="text-align:center">💬 واتساب</a></div>
+    ${r.o===dev?`<div style="margin-top:7px;padding-top:6px;border-top:1px dashed #cbd5e1;display:flex;justify-content:space-between;align-items:center"><small style="color:#16a34a;font-weight:bold">✅ إذا التُقي طلبك احذفه</small><button onclick="delReq('${esc(r.id)}')" style="background:#dc2626;color:#fff;border:0;padding:4px 9px;border-radius:6px;font-size:11px;cursor:pointer">🗑️ حذف</button></div>`:""}</div>`;
+  }).join(""):'<div class="crd" style="text-align:center;color:#64748b">لا توجد طلبات حالياً</div>';
+}
+async function delReq(id){
+  const r=reqs.find(x=>x.id===id);if(!r||r.o!==dev||!confirm("حذف الطلب؟"))return;
+  if(FB.startsWith("http")&&r.fbk)await fetch(`${FB}/reqs/${r.fbk}.json`,{method:"DELETE"});
+  reqs=reqs.filter(x=>x.id!==id);localStorage.setItem("bt_r",JSON.stringify(reqs));rReq();msg("🗑️ تم الحذف");
+}
+function rMy(){
+  const m=props.filter(p=>p.o===dev);myLst.innerHTML=m.length?"":'<div class="crd" style="text-align:center;color:#64748b">لا يوجد لديك منشورات حالياً</div>';
+  m.forEach(p=>myLst.appendChild(card(p)));
+}
+async function svEd(){
+  const p=props.find(x=>x.id===edId.value),np=Number(edP.value),ns=edS.value.trim().slice(0,1000);
+  if(!p||p.o!==dev||np<=0||!ns)return msg("⚠️ تأكد من البيانات");
+  p.p=np;p.s=ns;if(FB.startsWith("http")&&p.fbk)await fetch(`${FB}/props/${p.fbk}.json`,{method:"PATCH",body:JSON.stringify({p:np,s:ns})});
+  edBox.style.display="none";ren();if(myp.classList.contains("on"))rMy();msg("✅ تم التعديل");
+   }
+        
 document.getElementById("us").oninput=function(){document.getElementById("sy").value=Math.round(this.value*(+document.getElementById("rt").value||0))};
 document.getElementById("sy").oninput=function(){document.getElementById("us").value=(this.value/(+document.getElementById("rt").value||1)).toFixed(2)};
 function calcSave(){const v=+document.getElementById("svP").value||0,cm=Math.round(v*0.025),sv=Math.max(0,cm-5);document.getElementById("svRes").innerHTML=`الكمسيون التقليدي (2.5%): <b style="color:#dc2626">$${cm.toLocaleString()}</b><br>تكلفة النشر في بيتك بإيدك: <b style="color:#16a34a">$5 فقط (أو مجاناً)</b><br><div style="margin-top:5px;font-size:13px;color:#15803d">🎉 صافي توفيرك: <b>$${sv.toLocaleString()}</b></div>`}
