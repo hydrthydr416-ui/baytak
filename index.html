@@ -468,7 +468,8 @@ document.getElementById("bPub").onclick=async()=>{
   if(!t||p.length<9)return msg("⚠️ اكتب الطلب ورقم هاتف صحيح");
   const nr={id:""+Date.now(),c,t,mx,p,o:dev,at:Date.now()};
   if(FB.startsWith("http")){const res=await fetch(FB+"/reqs.json",{method:"POST",body:JSON.stringify(nr)}).then(r=>r.json());if(res?.name)nr.fbk=res.name;}
-  reqs.unshift(nr);if(typeof myR!=="undefined"){myR.push(nr);localStorage.setItem("bt_mr",JSON.stringify(myR));}
+  reqs.unshift(nr);const mr=JSON.parse(localStorage.getItem("my_reqs")||"[]");mr.push(nr.id);localStorage.setItem("my_reqs",JSON.stringify(mr));
+    
   localStorage.setItem("bt_r",JSON.stringify(reqs));["rT","rMax","rP"].forEach(i=>document.getElementById(i).value="");
   msg("✅ تم نشر طلبك");rReq();chkRadar(nr);
 };
@@ -482,11 +483,13 @@ function rReq(){
     return `<div class="crd"><div><span class="bdg">📍 ${esc(r.c)}</span> <b>${esc(r.t)}</b> ${r.mx?`<span class="bdg">💰 ${esc(r.mx)}</span>`:""}</div>
     <div style="margin:7px 0;background:rgba(212,175,55,.12);border-right:3px solid #d4af37;padding:5px 8px;border-radius:6px;font-size:11px;color:#b45309">💡 <b>اجمع الاثنين وخذ أجرتك:</b> دلّ جارك أو شخصاً تعرفه يريد بيع عقار أو محل أو أرض!</div>
     <div class="g2"><a href="${rf}" target="_blank" rel="noopener" class="btn" style="background:#d4af37;color:#0a192f;text-align:center">🤝 دلّ جارك</a><a href="${wa}" target="_blank" rel="noopener" class="btn wa" style="text-align:center">💬 واتساب</a></div>
-    ${r.o===dev?`<div style="margin-top:7px;padding-top:6px;border-top:1px dashed #cbd5e1;display:flex;justify-content:space-between;align-items:center"><small style="color:#16a34a;font-weight:bold">✅ إذا التُقي طلبك احذفه</small><button onclick="delReq('${esc(r.id)}')" style="background:#dc2626;color:#fff;border:0;padding:4px 9px;border-radius:6px;font-size:11px;cursor:pointer">🗑️ حذف</button></div>`:""}</div>`;
+    ${JSON.parse(localStorage.getItem("my_reqs")||"[]").includes(r.id)?`<div style="margin-top:7px;padding-top:6px;border-top:1px dashed #cbd5e1;display:flex;justify-content:space-between;align-items:center"><small style="color:#16a34a;font-weight:bold">✅ إذا التُقي طلبك احذفه</small><button onclick="delReq('${esc(r.id)}')" style="background:#dc2626;color:#fff;border:0;padding:4px 9px;border-radius:6px;font-size:11px;cursor:pointer">🗑️ حذف</button></div>`:""}
+    
   }).join(""):'<div class="crd" style="text-align:center;color:#64748b">لا توجد طلبات حالياً</div>';
 }
 async function delReq(id){
-  const r=reqs.find(x=>x.id===id);if(!r||r.o!==dev||!confirm("حذف الطلب؟"))return;
+const mr=JSON.parse(localStorage.getItem("my_reqs")||"[]"),r=reqs.find(x=>x.id===id);if(!r||!mr.includes(id)||!confirm("حذف الطلب؟"))return;
+
   if(FB.startsWith("http")&&r.fbk)await fetch(`${FB}/reqs/${r.fbk}.json`,{method:"DELETE"});
   reqs=reqs.filter(x=>x.id!==id);localStorage.setItem("bt_r",JSON.stringify(reqs));rReq();msg("🗑️ تم الحذف");
 }
